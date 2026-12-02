@@ -74,6 +74,10 @@ import {
 let mouseWheelUniqueTimeout: ReturnType<typeof setTimeout>;
 let scrollLockTimeout: ReturnType<typeof setTimeout>;
 
+// More than the rounding of a scroll position at any zoom from 50% up, and far
+// less than a row.
+const SCROLL_ROUNDING_TOLERANCE = 2;
+
 export function handleGlobalWheel(
   ctx: Context,
   e: WheelEvent,
@@ -121,7 +125,12 @@ export function handleGlobalWheel(
   // visibledatacolumn_c = ArrayUnique(visibledatacolumn_c);
   // visibledatarow_c = ArrayUnique(visibledatarow_c);
 
-  const row_st = _.sortedIndex(visibledatarow_c, scrollTop) + 1;
+  // At a fractional devicePixelRatio (browser zoom, OS display scaling) the browser
+  // rounds scrollTop to a device pixel, so the row edge set below can read back a
+  // fraction past it (342 -> 342.22). Without a tolerance that counts as the next
+  // row, and every wheel-up sets the same edge again (#767).
+  const row_st =
+    _.sortedIndex(visibledatarow_c, scrollTop - SCROLL_ROUNDING_TOLERANCE) + 1;
 
   // if (luckysheetFreezen.freezenhorizontaldata != null) {
   //   row_st = luckysheet_searcharray(
