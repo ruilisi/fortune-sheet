@@ -82,12 +82,17 @@ describe("mouse", () => {
   });
 
   describe("wheel scroll at a fractional devicePixelRatio (#767)", () => {
-    const rowEdges = [20, 40, 60, 80, 100, 120];
-    const wheel = (scrollTop, deltaY) => {
+    // Browser zoom and OS display scaling never reach handleGlobalWheel directly.
+    // They show up only as the scrollTop the browser reads back, rounded to a
+    // device pixel, so these tests pass that rounded value in: 40.36 is what a
+    // browser at 110% returns after scrollTop is set to 40. ctx.zoomRatio is the
+    // sheet's own zoom, which only sets how many rows one wheel event moves.
+    const rowEdges = [20, 40, 60, 80, 100, 120, 140, 160];
+    const wheel = (scrollTop, deltaY, zoomRatio) => {
       const ctx = getContext();
       ctx.visibledatarow = rowEdges;
       ctx.visibledatacolumn = [100];
-      ctx.zoomRatio = 1;
+      ctx.zoomRatio = zoomRatio;
       const scrollbarY = { scrollTop };
       handleGlobalWheel(
         ctx,
@@ -100,15 +105,21 @@ describe("mouse", () => {
     };
 
     test.each([
-      // 40 exactly, as at 100% zoom; then 40 read back as 40.36, as at 110%.
-      [40, -1, 20],
-      [40, 1, 60],
-      [40.36, -1, 20],
-      [40.36, 1, 60],
+      // Sheet zoom 1, one row per wheel event: from an exact edge, as at 100%
+      // browser zoom, then from the same edge read back past it, as at 110%.
+      [40, -1, 1, 20],
+      [40, 1, 1, 60],
+      [40.36, -1, 1, 20],
+      [40.36, 1, 1, 60],
+      // Sheet zoom 0.5, two rows per wheel event.
+      [60, -1, 0.5, 20],
+      [60, 1, 0.5, 100],
+      [60.36, -1, 0.5, 20],
+      [60.36, 1, 0.5, 100],
     ])(
-      "from scrollTop %p, deltaY %p scrolls to %p",
-      (scrollTop, deltaY, expected) => {
-        expect(wheel(scrollTop, deltaY)).toBe(expected);
+      "from scrollTop %p, deltaY %p at sheet zoom %p scrolls to %p",
+      (scrollTop, deltaY, zoomRatio, expected) => {
+        expect(wheel(scrollTop, deltaY, zoomRatio)).toBe(expected);
       }
     );
   });
