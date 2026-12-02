@@ -4,6 +4,7 @@ import {
   handleColumnHeaderMouseDown,
   handleCellAreaMouseDown,
   handleCellAreaDoubleClick,
+  handleGlobalWheel,
 } from "../../src/events/mouse";
 
 describe("mouse", () => {
@@ -78,5 +79,37 @@ describe("mouse", () => {
     ctx.luckysheet_select_save = selectionFactory([0, 4], [0, 4], 3, 4);
     handleCellAreaDoubleClick(ctx, cache, settings, mouseEvent, container);
     expect(ctx.luckysheetCellUpdate).toEqual([3, 4]);
+  });
+
+  describe("wheel scroll at a fractional devicePixelRatio (#767)", () => {
+    const rowEdges = [20, 40, 60, 80, 100, 120];
+    const wheel = (scrollTop, deltaY) => {
+      const ctx = getContext();
+      ctx.visibledatarow = rowEdges;
+      ctx.visibledatacolumn = [100];
+      ctx.zoomRatio = 1;
+      const scrollbarY = { scrollTop };
+      handleGlobalWheel(
+        ctx,
+        { deltaX: 0, deltaY, preventDefault: jest.fn() },
+        {},
+        { scrollLeft: 0 },
+        scrollbarY
+      );
+      return scrollbarY.scrollTop;
+    };
+
+    test.each([
+      // 40 exactly, as at 100% zoom; then 40 read back as 40.36, as at 110%.
+      [40, -1, 20],
+      [40, 1, 60],
+      [40.36, -1, 20],
+      [40.36, 1, 60],
+    ])(
+      "from scrollTop %p, deltaY %p scrolls to %p",
+      (scrollTop, deltaY, expected) => {
+        expect(wheel(scrollTop, deltaY)).toBe(expected);
+      }
+    );
   });
 });
