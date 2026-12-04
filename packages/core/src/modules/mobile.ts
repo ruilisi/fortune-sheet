@@ -13,13 +13,17 @@ export function handleOverlayTouchStart(
   e: TouchEvent,
   globalCache: GlobalCache
 ) {
-  globalCache.touchMoveStatus = true;
+  if (e.targetTouches.length !== 1) return;
   const touch = e.targetTouches[0];
+  if (!touch) return;
+  globalCache.touchMoveStatus = true;
   globalCache.touchMoveStartPos = {
     x: touch.pageX,
     y: touch.pageY,
     vy: 0,
     moveType: "y",
+    scrollTop: ctx.scrollTop,
+    scrollLeft: ctx.scrollLeft,
   };
 }
 
@@ -32,23 +36,22 @@ export function handleOverlayTouchMove(
 ) {
   if (e.targetTouches.length > 1) return;
   const touch = e.targetTouches[0];
+  if (!touch) return;
   if (globalCache.touchMoveStatus) {
     if (!globalCache.touchMoveStartPos) return;
     const slideX = touch.pageX - globalCache.touchMoveStartPos.x;
     const slideY = touch.pageY - globalCache.touchMoveStartPos.y;
-    let { scrollLeft } = ctx;
-    let { scrollTop } = ctx;
-    scrollLeft -= slideX;
-    scrollTop -= slideY;
+    const startScrollLeft =
+      globalCache.touchMoveStartPos.scrollLeft ?? ctx.scrollLeft;
+    const startScrollTop =
+      globalCache.touchMoveStartPos.scrollTop ?? ctx.scrollTop;
+    const scrollLeft = Math.max(0, startScrollLeft - slideX);
+    const scrollTop = Math.max(0, startScrollTop - slideY);
     scrollbarY.scrollTop = scrollTop;
-
-    globalCache.touchMoveStartPos.vy_y = slideY;
-    globalCache.touchMoveStartPos.scrollTop = scrollTop;
-
     scrollbarX.scrollLeft = scrollLeft;
 
+    globalCache.touchMoveStartPos.vy_y = slideY;
     globalCache.touchMoveStartPos.vy_x = slideX;
-    globalCache.touchMoveStartPos.scrollLeft = scrollLeft;
   }
 }
 

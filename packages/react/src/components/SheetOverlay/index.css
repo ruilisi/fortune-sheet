@@ -11,6 +11,7 @@
   overflow: hidden;
   outline-style: none;
   cursor: default;
+  touch-action: none;
 }
 
 .fortune-row-body {

@@ -488,6 +488,7 @@ const SheetOverlay: React.FC = () => {
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
       tabIndex={-1}
       style={{
         width: context.luckysheetTableContentHW[0],
