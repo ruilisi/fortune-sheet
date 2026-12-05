@@ -1377,16 +1377,14 @@ export function getStyleByCell(
   if (!cell) return {};
 
   const isInline = isInlineStringCell(cell);
-  if ("bg" in cell) {
+  if ("bg" in cell || checksCF?.cellColor) {
     const value = normalizedCellAttr(cell, "bg");
     if (checksCF?.cellColor) {
-      if (checksCF?.cellColor) {
-        style.background = `${checksCF.cellColor}`;
-      } else if (checksAF.length > 1) {
-        style.background = `${checksAF[1]}`;
-      } else {
-        style.background = `${value}`;
-      }
+      style.background = `${checksCF.cellColor}`;
+    } else if (checksAF.length > 1) {
+      style.background = `${checksAF[1]}`;
+    } else if (value) {
+      style.background = `${value}`;
     }
   }
   if ("ht" in cell) {

@@ -401,6 +401,7 @@
   font-size: 11pt;
   color: #000000;
   text-decoration: none;
+  touch-action: none;
 }
 
 .luckysheet-bottom-controll-row {
