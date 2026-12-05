@@ -283,6 +283,10 @@ const DropDownList: React.FC = () => {
       ref={containerRef}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+      onTouchCancel={(e) => e.stopPropagation()}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (list.length === 0) return;

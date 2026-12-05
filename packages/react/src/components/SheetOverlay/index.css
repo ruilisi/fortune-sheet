@@ -11,7 +11,6 @@
   overflow: hidden;
   outline-style: none;
   cursor: default;
-  touch-action: none;
 }
 
 .fortune-row-body {
@@ -402,6 +401,7 @@
   font-size: 11pt;
   color: #000000;
   text-decoration: none;
+  touch-action: none;
 }
 
 .luckysheet-bottom-controll-row {

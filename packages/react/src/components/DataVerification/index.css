@@ -183,6 +183,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 #luckysheet-dataVerification-dropdown-List .dropdown-List-item {

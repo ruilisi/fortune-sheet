@@ -198,6 +198,17 @@ const AutocompleteList: React.FC = () => {
   return (
     <div
       ref={listRef}
+      // The list is rendered inside the cell area, so mouse/touch events must
+      // not bubble up. Otherwise the worksheet handles them as a click on the
+      // cell below the list and moves the selection down instead of selecting
+      // the suggestion.
+      onMouseDown={(e) => e.stopPropagation()}
+      onMouseUp={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+      onTouchCancel={(e) => e.stopPropagation()}
       style={{
         position: "absolute",
         left: col_pre,
@@ -215,6 +226,11 @@ const AutocompleteList: React.FC = () => {
         <div
           key={suggestion}
           data-index={index}
+          onMouseDown={(e) => {
+            // Keep the cell editor focused while the click is being handled.
+            e.preventDefault();
+            e.stopPropagation();
+          }}
           onClick={() => selectSuggestion(suggestion)}
           style={{
             padding: "4px 8px",
