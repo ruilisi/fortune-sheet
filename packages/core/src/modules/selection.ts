@@ -1531,6 +1531,76 @@ function getHtmlBorderStyle(type: string, color: string) {
   return `${style + color};`;
 }
 
+const numericDisplayPattern = /^-?\d[\d.,]*$/;
+const transparentColors = [
+  "",
+  "transparent",
+  "rgba(0, 0, 0, 0)",
+  "rgba(0,0,0,0)",
+];
+
+// Returns the raw value and the spreadsheet number format for a cell whose
+// display text (m) is a localized form of its raw value (v), or null when the
+// cell is not a plain formatted number. This lets HTML copied to Excel/Google
+// Sheets keep both the formatted display and the underlying numeric value.
+function getNumericClipboardInfo(cell: any) {
+  if (!cell || typeof cell !== "object") return null;
+  if (
+    cell.ct &&
+    (cell.ct.t === "s" || cell.ct.t === "inlineStr" || cell.ct.fa === "@")
+  ) {
+    return null;
+  }
+
+  const display = typeof cell.m === "string" ? cell.m.trim() : null;
+  if (!display || !numericDisplayPattern.test(display)) return null;
+
+  let raw = cell.v;
+  if (typeof raw === "string" && /^-?\d+(\.\d+)?$/.test(raw.trim())) {
+    raw = Number(raw.trim());
+  }
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+
+  // Display equals the raw value, so no formatting was lost.
+  if (display === String(raw)) return null;
+  // Keep identifiers such as phone numbers / leading zeroes as text.
+  if (/^-?0\d/.test(display)) return null;
+
+  const indonesian = Number(display.replace(/\./g, "").replace(",", "."));
+  const western = Number(display.replace(/,/g, ""));
+
+  let decimalSeparator;
+  if (indonesian === raw && western !== raw) {
+    decimalSeparator = ",";
+  } else if (western === raw && indonesian !== raw) {
+    decimalSeparator = ".";
+  } else if (indonesian === raw && western === raw && /^-?\d+$/.test(display)) {
+    decimalSeparator = ",";
+  } else {
+    return null;
+  }
+
+  const parts = display.replace(/^-/, "").split(decimalSeparator);
+  if (parts.length > 2) return null;
+
+  const integerPart = parts[0];
+  const decimalPart = parts.length > 1 ? parts[1] : "";
+  if (decimalPart && !/^\d+$/.test(decimalPart)) return null;
+
+  const groupingSeparator = decimalSeparator === "," ? "." : ",";
+  if (integerPart.indexOf(groupingSeparator) !== -1) {
+    const groupedPattern =
+      decimalSeparator === "," ? /^\d{1,3}(\.\d{3})+$/ : /^\d{1,3}(,\d{3})+$/;
+    if (!groupedPattern.test(integerPart)) return null;
+  }
+
+  return {
+    value: raw,
+    display,
+    format: `#,##0${decimalPart ? `.${"0".repeat(decimalPart.length)}` : ""}`,
+  };
+}
+
 export function rangeValueToHtml(
   ctx: Context,
   sheetId: string,
@@ -1588,12 +1658,13 @@ export function rangeValueToHtml(
       const c = colIndexArr[j];
 
       // eslint-disable-next-line no-template-curly-in-string
-      let column = '<td ${span} style="${style}">';
+      let column = '<td ${span}${attrs} style="${style}">';
 
       const cell = d[r]?.[c];
       if (cell != null) {
         let style = "";
         let span = "";
+        let attrs = "";
 
         if (r === rowIndexArr[0]) {
           if (
@@ -1637,6 +1708,28 @@ export function rangeValueToHtml(
         style += _.map(styleObj, (v, key) => {
           return `${_.kebabCase(key)}:${_.isNumber(v) ? `${v}px` : v};`;
         }).join("");
+
+        const numericInfo = getNumericClipboardInfo(cell);
+        if (numericInfo) {
+          attrs += ` x:num="${numericInfo.value}"`;
+          attrs += ` data-sheets-value='${JSON.stringify({
+            1: 3,
+            3: numericInfo.value,
+          })}'`;
+          attrs += ` data-sheets-numberformat='${JSON.stringify([
+            null,
+            2,
+            numericInfo.format,
+            1,
+          ])}'`;
+          style += `mso-number-format:'${numericInfo.format}';`;
+        }
+
+        const rawBg = typeof cell.bg === "string" ? cell.bg.trim() : "";
+        if (rawBg && !transparentColors.includes(rawBg.toLowerCase())) {
+          // Excel honours both the inline background and bgcolor attribute.
+          attrs += ` bgcolor="${rawBg}"`;
+        }
 
         if (cell.mc) {
           if ("rs" in cell.mc) {
@@ -1875,7 +1968,7 @@ export function rangeValueToHtml(
           }
         }
 
-        column = replaceHtml(column, { style, span });
+        column = replaceHtml(column, { style, span, attrs });
 
         if (_.isNil(c_value)) {
           c_value = getCellValue(r, c, d);
@@ -1966,7 +2059,7 @@ export function rangeValueToHtml(
           }
         }
 
-        column = replaceHtml(column, { style, span: "" });
+        column = replaceHtml(column, { style, span: "", attrs: "" });
         column += "";
       }
 
@@ -2050,7 +2143,11 @@ export function copy(ctx: Context) {
 
   if (cpdata) {
     ctx.iscopyself = true;
-    clipboard.writeHtml(cpdata);
+    // The google-sheets-html-origin marker preserves rich formatting when the
+    // copied table is pasted into Google Sheets.
+    clipboard.writeHtml(
+      `<google-sheets-html-origin xmlns:x="urn:schemas-microsoft-com:office:excel">${cpdata}</google-sheets-html-origin>`
+    );
   }
 }
 
